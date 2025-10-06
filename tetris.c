@@ -2,7 +2,8 @@
 #include <stdlib.h>
 #include <time.h>
 
-#define MAX 5
+#define MAX_FILA 5
+#define MAX_PILHA 3
 
 typedef struct
 {
@@ -12,11 +13,17 @@ typedef struct
 
 typedef struct
 {
-	Peca itens[MAX];
+	Peca itens[MAX_FILA];
 	int inicio;
 	int fim;
 	int total;
 } Fila;
+
+typedef struct
+{
+	Peca itens[MAX_PILHA];
+	int topo;
+} Pilha;
 
 void inicializarFila(Fila *f)
 {
@@ -32,7 +39,7 @@ int estaVazia(Fila *f)
 
 int estaCheia(Fila *f)
 {
-	return (f->total == MAX);
+	return (f->total == MAX_FILA);
 }
 
 void enqueue(Fila *f, Peca p)
@@ -40,12 +47,8 @@ void enqueue(Fila *f, Peca p)
 	if (!estaCheia(f))
 	{
 		f->itens[f->fim] = p;
-		f->fim = (f->fim + 1) % MAX;
+		f->fim = (f->fim + 1) % MAX_FILA;
 		f->total++;
-	}
-	else
-	{
-		printf("Erro: Fila cheia!\n");
 	}
 }
 
@@ -55,15 +58,44 @@ Peca dequeue(Fila *f)
 	if (!estaVazia(f))
 	{
 		Peca p = f->itens[f->inicio];
-		f->inicio = (f->inicio + 1) % MAX;
+		f->inicio = (f->inicio + 1) % MAX_FILA;
 		f->total--;
 		return p;
 	}
-	else
+	return pErro;
+}
+
+void inicializarPilha(Pilha *p)
+{
+	p->topo = -1;
+}
+
+int pilhaVazia(Pilha *p)
+{
+	return (p->topo == -1);
+}
+
+int pilhaCheia(Pilha *p)
+{
+	return (p->topo == MAX_PILHA - 1);
+}
+
+void empilhar(Pilha *p, Peca peca)
+{
+	if (!pilhaCheia(p))
 	{
-		printf("Erro: Fila vazia!\n");
-		return pErro;
+		p->itens[++(p->topo)] = peca;
 	}
+}
+
+Peca desempilhar(Pilha *p)
+{
+	Peca pErro = {'?', -1};
+	if (!pilhaVazia(p))
+	{
+		return p->itens[(p->topo)--];
+	}
+	return pErro;
 }
 
 Peca gerarPeca(int id)
@@ -75,41 +107,68 @@ Peca gerarPeca(int id)
 	return nova;
 }
 
-void exibirFila(Fila *f)
+void exibirEstado(Fila *f, Pilha *p)
 {
-	printf("\nFila de peças:\n");
-	int pos = f->inicio;
-	for (int i = 0; i < f->total; i++)
+	printf("\n=== ESTADO ATUAL ===\n");
+
+	printf("Fila de peças futuras (%d/%d):\n", f->total, MAX_FILA);
+	if (estaVazia(f))
 	{
-		printf("[%c %d] ", f->itens[pos].tipo, f->itens[pos].id);
-		pos = (pos + 1) % MAX;
+		printf("Fila vazia\n");
 	}
-	printf("\n");
+	else
+	{
+		int pos = f->inicio;
+		for (int i = 0; i < f->total; i++)
+		{
+			printf("[%c %d] ", f->itens[pos].tipo, f->itens[pos].id);
+			pos = (pos + 1) % MAX_FILA;
+		}
+		printf("\n");
+	}
+
+	printf("Pilha de reserva (%d/%d):\n", p->topo + 1, MAX_PILHA);
+	if (pilhaVazia(p))
+	{
+		printf("Pilha vazia\n");
+	}
+	else
+	{
+		for (int i = p->topo; i >= 0; i--)
+		{
+			printf("[%c %d] ", p->itens[i].tipo, p->itens[i].id);
+		}
+		printf("\n");
+	}
+	printf("===================\n");
 }
 
 int main()
 {
 	srand(time(NULL));
 	Fila fila;
+	Pilha pilha;
 	int contadorId = 0;
 	int opcao;
 
 	inicializarFila(&fila);
+	inicializarPilha(&pilha);
 
 	// Preencher fila inicial com 5 peças
-	for (int i = 0; i < MAX; i++)
+	for (int i = 0; i < MAX_FILA; i++)
 	{
 		enqueue(&fila, gerarPeca(contadorId++));
 	}
 
 	do
 	{
-		exibirFila(&fila);
+		exibirEstado(&fila, &pilha);
 
 		printf("\nOpções:\n");
-		printf("1 - Jogar peça (dequeue)\n");
-		printf("2 - Inserir nova peça (enqueue)\n");
-		printf("3 - Sair\n");
+		printf("1 - Jogar peça\n");
+		printf("2 - Reservar peça\n");
+		printf("3 - Usar peça reservada\n");
+		printf("4 - Sair\n");
 		printf("Escolha: ");
 		scanf("%d", &opcao);
 
@@ -121,28 +180,55 @@ int main()
 			if (removida.id != -1)
 			{
 				printf("Peça jogada: [%c %d]\n", removida.tipo, removida.id);
+				// Adiciona nova peça para manter filla cheia
+				enqueue(&fila, gerarPeca(contadorId++));
+			}
+			else
+			{
+				printf("Erro: Fila vazia!\n");
 			}
 			break;
 		}
 		case 2:
 		{
-			if (!estaCheia(&fila))
+			if (estaVazia(&fila))
 			{
-				enqueue(&fila, gerarPeca(contadorId++));
+				printf("Erro: Fila vazia, não há peça para reservar!\n");
+			}
+			else if (pilhaCheia(&pilha))
+			{
+				printf("Erro: Pilha de reserva cheia!\n");
 			}
 			else
 			{
-				printf("Não é possível adicionar, fila cheia!\n");
+				Peca paraReservar = dequeue(&fila);
+				empilhar(&pilha, paraReservar);
+				printf("Peça reservada: [%c %d]\n", paraReservar.tipo, paraReservar.id);
+				// Adiciona nova peça para manter fila cheia
+				enqueue(&fila, gerarPeca(contadorId++));
 			}
 			break;
 		}
 		case 3:
+		{
+			if (pilhaVazia(&pilha))
+			{
+				printf("Erro: Pilha de reserva vazia!\n");
+			}
+			else
+			{
+				Peca usada = desempilhar(&pilha);
+				printf("Peça reservada usada: [%c %d]\n", usada.tipo, usada.id);
+			}
+			break;
+		}
+		case 4:
 			printf("Encerrando...\n");
 			break;
 		default:
 			printf("Opção inválida!\n");
 		}
-	} while (opcao != 3);
+	} while (opcao != 4);
 
 	return 0;
 }
