@@ -25,6 +25,7 @@ typedef struct
 	int topo;
 } Pilha;
 
+// Funções da Fila
 void inicializarFila(Fila *f)
 {
 	f->inicio = 0;
@@ -65,6 +66,7 @@ Peca dequeue(Fila *f)
 	return pErro;
 }
 
+// Funções da Pilha
 void inicializarPilha(Pilha *p)
 {
 	p->topo = -1;
@@ -98,6 +100,18 @@ Peca desempilhar(Pilha *p)
 	return pErro;
 }
 
+// Função para visualizar o topo da pilha sem remover
+Peca verTopo(Pilha *p)
+{
+	Peca pErro = {'?', -1};
+	if (!pilhaVazia(p))
+	{
+		return p->itens[p->topo];
+	}
+	return pErro;
+}
+
+// Função de geração de peças
 Peca gerarPeca(int id)
 {
 	char tipos[] = {'I', 'O', 'T', 'L'};
@@ -107,10 +121,75 @@ Peca gerarPeca(int id)
 	return nova;
 }
 
+// Função para trocar peça da frente da fila com topo da pilha
+void trocarFrenteComTopo(Fila *f, Pilha *p)
+{
+	if (estaVazia(f) || pilhaVazia(p))
+	{
+		printf("Erro: Não é possível trocar - fila vazia ou pilha vazia!\n");
+		return;
+	}
+
+	// Remove a frente da fila e o topo da pilha
+	Peca frenteFila = dequeue(f);
+	Peca topoPilha = desempilhar(p);
+
+	// Coloca o topo da pilha na fila e a frente da fila na pilha
+	enqueue(f, topoPilha);
+	empilhar(p, frenteFila);
+
+	printf("Troca realizada: [%c %d] (fila) <-> [%c %d] (pilha)\n",
+				 frenteFila.tipo, frenteFila.id, topoPilha.tipo, topoPilha.id);
+}
+
+// Função para trocar bloco de 3 pecas
+void trocarBlocoTres(Fila *f, Pilha *p)
+{
+	if (f->total < 3 || p->topo < 2)
+	{
+		printf("Erro: Ambos devem ter pelo menos 3 peças para troca múltipla!\n");
+		return;
+	}
+
+	printf("Realizando troca múltipla entre 3 peças...\n");
+
+	// Arrays temporarios para armazenar as peças
+	Peca tempFila[3];
+	Peca tempPilha[3];
+
+	// Remove 3 peças da frente da fila
+	for (int i = 0; i < 3; i++)
+	{
+		tempFila[i] = dequeue(f);
+	}
+
+	// Remove 3 peças do topo da pilha
+	for (int i = 0; i < 3; i++)
+	{
+		tempPilha[i] = desempilhar(p);
+	}
+
+	// Coloca as peças da pilha na fila - na ordem original
+	for (int i = 0; i < 3; i++)
+	{
+		enqueue(f, tempPilha[i]);
+	}
+
+	// Coloca as peças da fila na pilha - na ordem inversa para manter LIFO
+	for (int i = 2; i >= 0; i--)
+	{
+		empilhar(p, tempFila[i]);
+	}
+
+	printf("Troca múltipla realizada com sucesso!\n");
+}
+
+// Função de exibição do estado
 void exibirEstado(Fila *f, Pilha *p)
 {
 	printf("\n=== ESTADO ATUAL ===\n");
 
+	// Exibe fila de peças futuras
 	printf("Fila de peças futuras (%d/%d):\n", f->total, MAX_FILA);
 	if (estaVazia(f))
 	{
@@ -127,7 +206,8 @@ void exibirEstado(Fila *f, Pilha *p)
 		printf("\n");
 	}
 
-	printf("Pilha de reserva (%d/%d):\n", p->topo + 1, MAX_PILHA);
+	// Exibe pilha de reserva
+	printf("Pilha de reserva (%d/%d) - Topo -> Base:\n", p->topo + 1, MAX_PILHA);
 	if (pilhaVazia(p))
 	{
 		printf("Pilha vazia\n");
@@ -165,10 +245,12 @@ int main()
 		exibirEstado(&fila, &pilha);
 
 		printf("\nOpções:\n");
-		printf("1 - Jogar peça\n");
-		printf("2 - Reservar peça\n");
-		printf("3 - Usar peça reservada\n");
-		printf("4 - Sair\n");
+		printf("1 - Jogar peça da frente da fila\n");
+		printf("2 - Enviar peça da fila para a pilha de reserva\n");
+		printf("3 - Usar peça da pilha de reserva\n");
+		printf("4 - Trocar peça da frente da fila com o topo da pilha\n");
+		printf("5 - Trocar os 3 primeiros da fila com as 3 peças da pilha\n");
+		printf("6 - Sair\n");
 		printf("Escolha: ");
 		scanf("%d", &opcao);
 
@@ -223,12 +305,22 @@ int main()
 			break;
 		}
 		case 4:
-			printf("Encerrando...\n");
+		{
+			trocarFrenteComTopo(&fila, &pilha);
+			break;
+		}
+		case 5:
+		{
+			trocarBlocoTres(&fila, &pilha);
+			break;
+		}
+		case 6:
+			printf("Encerrando o jogo...\n");
 			break;
 		default:
 			printf("Opção inválida!\n");
 		}
-	} while (opcao != 4);
+	} while (opcao != 6);
 
 	return 0;
 }
